@@ -4,7 +4,7 @@
 """认证客户端纯函数单元测试（不依赖 aiohttp / cryptography / Home Assistant）。"""
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import sys
 import types
 import unittest
@@ -56,11 +56,12 @@ if "cryptography" not in sys.modules:
         "cryptography.hazmat.primitives.asymmetric.rsa": rsa,
     })
 
-_PATH = Path(__file__).resolve().parents[1] / "custom_components" / "kaadas" / "login_client.py"
-_SPEC = importlib.util.spec_from_file_location("kaadas_login_client", _PATH)
-login_client = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = login_client
-_SPEC.loader.exec_module(login_client)
+_PKG = "kaadas_optional_test_pkg"
+if _PKG not in sys.modules:
+    _pkg = types.ModuleType(_PKG)
+    _pkg.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components" / "kaadas")]
+    sys.modules[_PKG] = _pkg
+login_client = importlib.import_module(f"{_PKG}.login_client")
 
 is_challenge_response = login_client.is_challenge_response
 normalize_account = login_client.normalize_account

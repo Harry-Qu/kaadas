@@ -106,7 +106,6 @@ class KaadasDoorbellSensor(KaadasCoordinatorSensor, SensorEntity):
         return {
             "time": self.coordinator.data.get("time"),
             "event_id": self.coordinator.data.get("event_id"),
-            "thumb_url": self.coordinator.data.get("thumb_url"),
         }
 
 

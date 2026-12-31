@@ -29,7 +29,7 @@ git merge upstream/main
 如有冲突，先解决冲突并完成合并。以下命令会使用 Home Assistant 运行完整测试，测试通过后再推送功能分支。
 
 ```sh
-uv run --no-project --python 3.14 --with homeassistant==2026.12.2 --with pillow python -m unittest discover -s tests &&
+uv run --no-project --python 3.14 --with homeassistant==2026.12.2 python -m unittest discover -s tests &&
   git push origin feature/dual-battery
 ```
 
@@ -76,7 +76,6 @@ uv run --no-project --python 3.14 --with homeassistant==2026.12.2 --with pillow 
 | 传感器 | 门铃记录 | 最近一条门铃访客记录 |
 | 传感器 | 电量 / WiFi名称 / 开锁计数 / 门锁名称 / 管理员 | 来自绑定设备信息，按「轮询与预警通知」中的设备信息间隔刷新 |
 | 传感器 | 电池1电量 / 电池2电量 | 双电池门锁的 `battery[0].power` 和 `battery[1].power` |
-| 图像 | 访客抓拍 | 自动旋转 90° 并缓存，同时写入 `/config/www/kaadas/doorbell_latest.jpg` |
 
 ## 事件与自动化
 
@@ -130,7 +129,9 @@ automation:
 - 普通诊断信息仅保留必要的运行阶段、HTTP/业务状态及耗时，不输出账号、密码、访问令牌、会话凭证、请求内容或内部接口地址。
 - 自动登录使用通用客户端参数，不预置具体手机型号、系统版本或网络栈标识；必要请求字段仍会按程序要求发送。
 - 手动连接模式要求使用者自行填写当前会话所需的连接参数。请勿将真实参数、配置备份、日志原文或抓取文件公开分享。
-- 门铃抓拍属性中的 `thumb_url` 可能包含图片签名，实体属性与状态同样不建议公开传播。
+- 登录、验证码和设备轮询只请求 `https://app.kaadas.com:34000` 的指定接口。可选小程序通道使用 `https://miniapp-cn.kaadas.com/user/login` 和 `wss://miniws-cn.kaadas.com/ws/api/`。HTTP 请求和 WebSocket 握手均拒绝重定向。
+- 此分支只保留门铃事件编号、时间和文字，忽略云端返回的抓拍链接，不下载照片、不创建图像实体，也不向 `www` 写入抓拍。升级前已保存的照片不会自动删除。登录用的图形验证码仍然可用。
+- 上述限制适用于集成本身的业务请求。Home Assistant 的依赖安装和 Marketplace 更新检查独立运行。
 
 ## 商标说明
 

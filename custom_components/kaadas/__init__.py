@@ -22,7 +22,7 @@ from .const import (
 )
 from .coordinator import DeviceInfoCoordinator, DoorbellCoordinator, LockEventCoordinator
 
-PLATFORMS = ["sensor", "binary_sensor", "image", "lock"]
+PLATFORMS = ["sensor", "binary_sensor", "lock"]
 
 
 from .api import KaadasApi
@@ -81,12 +81,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         alarm_coordinator.async_refresh(),
     )
 
-    # Remove obsolete fixed-number entities and removed/disabled member entities only.
+    # Remove obsolete entities, including the retired doorbell camera.
     from homeassistant.helpers import entity_registry as er
     registry = er.async_get(hass)
     active = {f"{entry.entry_id}_member_{m['id']}" for m in data.get("members", []) if m.get("feedback", True)}
+    retired = {f"{entry.entry_id}_user_{i}" for i in range(1, 5)}
+    retired.update({f"{entry.entry_id}_inside", f"{entry.entry_id}_doorbell_image"})
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if (entity.unique_id.startswith(f"{entry.entry_id}_member_") and entity.unique_id not in active) or entity.unique_id in {f"{entry.entry_id}_user_{i}" for i in range(1, 5)} | {f"{entry.entry_id}_inside"}:
+        inactive_member = (
+            entity.unique_id.startswith(f"{entry.entry_id}_member_")
+            and entity.unique_id not in active
+        )
+        if inactive_member or entity.unique_id in retired:
             registry.async_remove(entity.entity_id)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

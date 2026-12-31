@@ -34,8 +34,16 @@ class KaadasApi:
         return headers
 
     async def async_post(self, path, payload, ver):
+        if path not in ENDPOINT_NAMES:
+            raise UpdateFailed("Unexpected Kaadas API endpoint")
         try:
-            async with async_get_clientsession(self._hass).post(API_BASE_URL + path, json=payload, headers=self._build_headers(ver, path), timeout=10) as response:
+            async with async_get_clientsession(self._hass).post(
+                API_BASE_URL + path,
+                json=payload,
+                headers=self._build_headers(ver, path),
+                timeout=10,
+                allow_redirects=False,
+            ) as response:
                 if response.status != 200:
                     raise UpdateFailed(f"Kaadas HTTP {response.status}")
                 result = await response.json()

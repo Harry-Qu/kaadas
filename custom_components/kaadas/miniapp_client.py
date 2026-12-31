@@ -90,8 +90,10 @@ async def async_exchange_miniapp_token(
             json=request["json"],
             headers=request["headers"],
             timeout=aiohttp.ClientTimeout(total=20),
+            allow_redirects=False,
         ) as resp:
-            resp.raise_for_status()
+            if resp.status != 200:
+                raise MiniAppLoginError(f"Kaadas mini-program HTTP {resp.status}")
             payload = await resp.json(content_type=None)
     except (aiohttp.ClientError, ValueError) as err:
         raise MiniAppLoginError(f"小程序登录请求失败：{type(err).__name__}") from err

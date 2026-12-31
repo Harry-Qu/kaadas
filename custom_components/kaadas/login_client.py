@@ -21,7 +21,16 @@ import aiohttp
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-API_BASE = "https://app.kaadas.com:34000"
+from .const import API_BASE_URL, DEVICE_INFO_ENDPOINT
+
+_LOGIN_REQUESTS = frozenset({
+    ("GET", "/app/user/login/rsa/publicKey"),
+    ("GET", "/app/user/nonce"),
+    ("POST", "/app/user/login/getuserbytel"),
+    ("POST", "/app/user/login/abnormal"),
+    ("POST", DEVICE_INFO_ENDPOINT),
+})
+
 LOGIN_VER = "20230913"
 DEVICE_VER = "20231127"
 DEFAULT_APP_VERSION = "6.21.0.7"
@@ -207,6 +216,8 @@ class KaadasClient:
                             headers: dict | None = None,
                             json_body: dict | None = None,
                             query: dict[str, str] | None = None) -> dict:
+        if (method, path) not in _LOGIN_REQUESTS:
+            raise ProtocolError("Unexpected Kaadas login endpoint")
         headers = dict(headers or {})
         if json_body is not None:
             headers.setdefault("Content-Type", "application/json")
@@ -217,10 +228,13 @@ class KaadasClient:
         http_status = None
         # BEFORE the request, check what the cookie jar would attach for this URL.
         # Previous versions incorrectly recorded cookies AFTER the response.
-        cookie_sent = bool(self._cookie_jar.filter_cookies(URL(API_BASE + path)))
+        cookie_sent = bool(self._cookie_jar.filter_cookies(URL(API_BASE_URL + path)))
         try:
             session = self._get_session()
-            async with session.request(method, API_BASE + path, headers=headers, data=body_bytes, params=query) as response:
+            async with session.request(
+                method, API_BASE_URL + path, headers=headers, data=body_bytes,
+                params=query, allow_redirects=False,
+            ) as response:
                 http_status = response.status
                 if response.status != 200:
                     raise ProtocolError(f"HTTP状态异常：{response.status}")
@@ -319,10 +333,11 @@ class KaadasClient:
         started = time.monotonic()
         http_status = None
         captcha_path = "/app/user/login/graphicalCode"
-        cookie_sent = bool(self._cookie_jar.filter_cookies(URL(API_BASE + captcha_path)))
+        cookie_sent = bool(self._cookie_jar.filter_cookies(URL(API_BASE_URL + captcha_path)))
         try:
             async with self._get_session().post(
-                API_BASE + "/app/user/login/graphicalCode",
+                API_BASE_URL + captcha_path,
+                allow_redirects=False,
                 data=compact_json_dumps(body).encode("utf-8"),
                 headers=headers,
             ) as response:
@@ -378,7 +393,7 @@ class KaadasClient:
         headers["User-Agent"] = self.device_user_agent
         headers["phoneName"] = self.device_phone_name
         result = await self._request_json(
-            "POST", "/app/user/findAllBindDevice", headers=headers,
+            "POST", DEVICE_INFO_ENDPOINT, headers=headers,
             json_body={"uid": self.uid, "modelSearchType": 2},
         )
         if str(result.get("code")) != "200":

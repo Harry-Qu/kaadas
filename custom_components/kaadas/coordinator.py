@@ -62,7 +62,6 @@ class DoorbellCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         latest = data[1] if len(data) > 1 else (data[0] if data else {})
         return {
             "event_id": latest.get("eventId"),
-            "thumb_url": latest.get("thumbUrl"),
             "text_content": latest.get("textContent"),
             "time": latest.get("time"),
         }

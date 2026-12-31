@@ -36,6 +36,22 @@ _LOGGER = logging.getLogger(__name__)
 _REFRESH_MIN_INTERVAL = 1.0
 
 
+async def _reject_redirect(_session, _context, params) -> None:
+    """Abort the handshake before aiohttp follows the Location header."""
+    params.response.close()
+    raise aiohttp.ClientConnectionError("Kaadas WebSocket redirect blocked")
+
+
+def _ws_session() -> aiohttp.ClientSession:
+    # ws_connect has no allow_redirects option. Keep this policy isolated
+    # from HA's shared session and discard any cookies on reconnect.
+    trace = aiohttp.TraceConfig()
+    trace.on_request_redirect.append(_reject_redirect)
+    return aiohttp.ClientSession(
+        trace_configs=[trace], cookie_jar=aiohttp.DummyCookieJar(), trust_env=False,
+    )
+
+
 class KaadasWsAuthError(Exception):
     """The cloud rejected the token on the WebSocket channel."""
 
@@ -162,9 +178,10 @@ class KaadasWebSocket:
             backoff = min(backoff * 2, WS_RECONNECT_MAX)
 
     async def _listen(self, token: str) -> None:
-        session = async_get_clientsession(self.hass)
-        headers = ws_headers(token)
-        async with session.ws_connect(WS_URL, headers=headers, heartbeat=None) as ws:
+        async with (
+            _ws_session() as session,
+            session.ws_connect(WS_URL, headers=ws_headers(token), heartbeat=None) as ws,
+        ):
             hb_task = self.hass.async_create_background_task(
                 self._heartbeat(ws), "kaadas_websocket_heartbeat"
             )

@@ -137,13 +137,8 @@ class KaadasBatterySlotSensor(KaadasCoordinatorSensor, SensorEntity):
     def __init__(self, coordinator, entry: ConfigEntry, index: int) -> None:
         super().__init__(coordinator, entry)
         self._index = index
-        self._attr_name = f"电池 {index + 1}"
+        self._attr_name = f"电池{index + 1}电量"
         self._attr_unique_id = f"{entry.entry_id}_battery_{index + 1}"
-
-    @property
-    def suggested_object_id(self) -> str:
-        """Reuse the legacy REST entity IDs when they are free."""
-        return f"kaadas_battery{self._index + 1}"
 
     @property
     def native_value(self) -> int | float | None:

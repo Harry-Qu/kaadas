@@ -2,7 +2,38 @@
 
 凯迪仕智能门锁的 Home Assistant 自定义集成，支持**自动登录（免抓包、免手动配置）**和手动连接参数登录，并提供门锁事件、异常预警、门铃访客、设备信息及家庭成员开门反馈。
 
-当前版本：**1.3.8**
+## 双电池分支
+
+本仓库的 `main` 用于同步 [MF-142/kaadas](https://github.com/MF-142/kaadas)，双电池功能位于 [`feature/dual-battery`](https://github.com/Harry-Qu/kaadas/tree/feature/dual-battery)。安装双电池版时，请从这个分支按下方「手动安装」步骤复制文件。HACS 安装或更新上游版本会覆盖本分支的改动。
+
+设备信息刷新时，集成会从所选门锁的 `battery` 数组读取前两项。检测到两个位置且至少有一项有效时，自动添加「电池 1」和「电池 2」。编号按接口顺序排列，未区分主副电池。即使首次刷新没有返回双电池数据，后续刷新仍可发现新实体。
+
+- 原「电量」实体继续读取设备的 `power`，唯一 ID 保持不变。单电池设备沿用原来的实体。
+- 每块电池独立显示 0–100% 的电量。读数缺失或超出范围时，对应实体显示不可用。所有电量共用设备信息请求。
+- 从 REST 传感器迁移时，请先核对新实体的读数，再更新仪表盘和自动化中的实体引用。
+
+<details>
+<summary>同步上游更新并运行测试</summary>
+
+在仓库目录中执行以下命令。`origin` 指向本 fork，`upstream` 指向原仓库。首次从 fork 克隆时可用 `git remote add upstream https://github.com/MF-142/kaadas.git` 添加上游。
+
+```sh
+git fetch upstream
+git switch main
+git merge --ff-only upstream/main
+git push origin main
+git switch feature/dual-battery
+git merge upstream/main
+```
+
+如有冲突，先解决冲突并完成合并。以下命令会使用 Home Assistant 运行完整测试，测试通过后再推送功能分支。
+
+```sh
+uv run --no-project --python 3.14 --with homeassistant==2026.12.2 --with pillow python -m unittest discover -s tests &&
+  git push origin feature/dual-battery
+```
+
+</details>
 
 ## 安装
 
@@ -44,6 +75,7 @@
 | 传感器 | 预警信息 | 最近一条异常预警文本；无预警时显示「无预警信息」 |
 | 传感器 | 门铃记录 | 最近一条门铃访客记录 |
 | 传感器 | 电量 / WiFi名称 / 开锁计数 / 门锁名称 / 管理员 | 来自绑定设备信息，按「轮询与预警通知」中的设备信息间隔刷新 |
+| 传感器 | 电池 1 / 电池 2 | 双电池门锁的 `battery[0].power` 和 `battery[1].power` |
 | 图像 | 访客抓拍 | 自动旋转 90° 并缓存，同时写入 `/config/www/kaadas/doorbell_latest.jpg` |
 
 ## 事件与自动化

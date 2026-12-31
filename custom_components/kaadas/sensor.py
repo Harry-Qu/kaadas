@@ -3,9 +3,10 @@
 # See LICENSE and NOTICE for license and attribution details.
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import PERCENTAGE
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -26,6 +27,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         KaadasAdminSensor(data["device_info"], entry),
     ]
     async_add_entities(entities)
+
+    # The first refresh may fail or omit battery details. Discover both slots
+    # together on the first dual-battery response, once per config entry.
+    info = data["device_info"]
+    added = False
+
+    @callback
+    def async_discover_batteries() -> None:
+        nonlocal added
+        if added or not info.last_update_success:
+            return
+        levels = info.data.get("battery_levels", ())
+        if len(levels) == 2 and any(level is not None for level in levels):
+            async_add_entities(KaadasBatterySlotSensor(info, entry, i) for i in range(2))
+            added = True
+
+    async_discover_batteries()
+    if not added:
+        entry.async_on_unload(info.async_add_listener(async_discover_batteries))
 
 
 class KaadasCoordinatorSensor(CoordinatorEntity):
@@ -105,6 +125,29 @@ class KaadasBatterySensor(KaadasCoordinatorSensor, SensorEntity):
     @property
     def native_value(self):
         return self.coordinator.data.get("power")
+
+
+class KaadasBatterySlotSensor(KaadasCoordinatorSensor, SensorEntity):
+    """Battery percentage for one slot of a dual-battery lock."""
+
+    _attr_device_class = SensorDeviceClass.BATTERY
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = PERCENTAGE
+
+    def __init__(self, coordinator, entry: ConfigEntry, index: int) -> None:
+        super().__init__(coordinator, entry)
+        self._index = index
+        self._attr_name = f"电池 {index + 1}"
+        self._attr_unique_id = f"{entry.entry_id}_battery_{index + 1}"
+
+    @property
+    def native_value(self) -> int | float | None:
+        levels = self.coordinator.data.get("battery_levels", ())
+        return levels[self._index] if self._index < len(levels) else None
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None
 
 
 class KaadasWifiSensor(KaadasCoordinatorSensor, SensorEntity):

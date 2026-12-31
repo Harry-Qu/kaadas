@@ -47,6 +47,22 @@ if _PKG not in sys.modules:
 coordinator = importlib.import_module(f"{_PKG}.coordinator")
 
 
+class TestBatteryLevels(unittest.TestCase):
+    def test_no_battery_list(self):
+        for value in (None, [], "invalid", {"power": 50}):
+            self.assertEqual(coordinator.battery_levels(value), ())
+
+    def test_percentages(self):
+        self.assertEqual(coordinator.battery_levels([{"power": "0"}, {"power": 100}]), (0, 100))
+        self.assertEqual(coordinator.battery_levels([{"power": "42.5"}]), (42.5,))
+
+    def test_invalid_readings_do_not_shift_slots(self):
+        for value in (None, "", "bad", True, -1, 101, "NaN", "inf", [], {}):
+            with self.subTest(value=value):
+                levels = coordinator.battery_levels([{"power": value}, {"power": 50}])
+                self.assertEqual(levels, (None, 50))
+
+
 class _ModernRegistry:
     """HA 2026.x+：提供 async_get_device_by_identifier。"""
 

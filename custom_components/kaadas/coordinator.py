@@ -68,6 +68,25 @@ class DoorbellCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         }
 
 
+def battery_levels(batteries: Any) -> tuple[int | float | None, ...]:
+    """Keep the API's slot order, even when one battery has no valid reading."""
+    if not isinstance(batteries, list):
+        return ()
+
+    levels = []
+    for cell in batteries[:2]:
+        power = cell.get("power") if isinstance(cell, dict) else None
+        if isinstance(power, str):
+            try:
+                power = float(power)
+            except ValueError:
+                power = None
+        if isinstance(power, bool) or not isinstance(power, (int, float)) or not 0 <= power <= 100:
+            power = None
+        levels.append(power)
+    return tuple(levels)
+
+
 class DeviceInfoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def __init__(self, hass: HomeAssistant, entry, api, interval: int) -> None:
         super().__init__(
@@ -115,6 +134,7 @@ class DeviceInfoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "camera_version": device.get("camera_version"),
             "wifi_name": device.get("wifiName"),
             "power": device.get("power"),
+            "battery_levels": battery_levels(device.get("battery")),
             "open_count": device.get("openCount"),
         }
 

@@ -22,7 +22,8 @@ from .const import (
 )
 from .coordinator import DeviceInfoCoordinator, DoorbellCoordinator, LockEventCoordinator
 
-PLATFORMS = ["sensor", "binary_sensor", "lock"]
+# Expose observations only. A LockEntity would offer lock/unlock actions in HA.
+PLATFORMS = ["sensor", "binary_sensor"]
 
 
 from .api import KaadasApi
@@ -81,12 +82,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         alarm_coordinator.async_refresh(),
     )
 
-    # Remove obsolete entities, including the retired doorbell camera.
+    # Retire old control and image entities without touching the overall state sensor.
     from homeassistant.helpers import entity_registry as er
     registry = er.async_get(hass)
     active = {f"{entry.entry_id}_member_{m['id']}" for m in data.get("members", []) if m.get("feedback", True)}
     retired = {f"{entry.entry_id}_user_{i}" for i in range(1, 5)}
-    retired.update({f"{entry.entry_id}_inside", f"{entry.entry_id}_doorbell_image"})
+    retired.update(f"{entry.entry_id}_{key}" for key in ("inside", "doorbell_image", "lock"))
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
         inactive_member = (
             entity.unique_id.startswith(f"{entry.entry_id}_member_")

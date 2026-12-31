@@ -14,7 +14,7 @@ else:
     from aiohttp import web
     from aiohttp.test_utils import TestServer
     from custom_components.kaadas import (
-        PLATFORMS, api, const, coordinator, login_client, miniapp_client, sensor, websocket,
+        PLATFORMS, api, binary_sensor, const, coordinator, login_client, miniapp_client, sensor, websocket,
     )
 
 
@@ -43,6 +43,22 @@ class TestClientSecurity(unittest.IsolatedAsyncioTestCase):
         self.login = login_client.KaadasClient(account="test", password="test")
         self.addAsyncCleanup(self.login.close)
         self.client = api.KaadasApi(None, "test", "device", "test", "test", "test")
+
+    async def test_lock_status_is_sensor_only(self):
+        self.assertEqual(set(PLATFORMS), {"sensor", "binary_sensor"})
+        entry = Mock(entry_id="front", data={}, options={})
+        events = Mock()
+        hass = Mock(data={const.DOMAIN: {"front": {"lock_event": events}}})
+        entities = []
+        await binary_sensor.async_setup_entry(hass, entry, entities.extend)
+        overall, = entities
+        self.assertEqual(overall.unique_id, "front_overall")
+        self.assertEqual(overall.device_class, "lock")
+        self.assertFalse(hasattr(overall, "async_unlock"))
+        self.assertFalse(hasattr(overall, "async_lock"))
+        for value in (None, True, False):
+            events.state.engine.data = {"unlocked": value}
+            self.assertIs(overall.is_on, value)
 
     def test_exact_cloud_endpoints(self):
         self.assertEqual(const.API_BASE_URL, "https://app.kaadas.com:34000")

@@ -136,7 +136,7 @@ class KaadasBatterySlotSensor(KaadasCoordinatorSensor, SensorEntity):
     def __init__(self, coordinator, entry: ConfigEntry, index: int) -> None:
         super().__init__(coordinator, entry)
         self._index = index
-        self._attr_name = f"电池{index + 1}电量"
+        self._attr_name = ("大电池", "小电池")[index]
         self._attr_unique_id = f"{entry.entry_id}_battery_{index + 1}"
 
     @property

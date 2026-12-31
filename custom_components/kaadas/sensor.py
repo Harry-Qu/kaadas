@@ -141,6 +141,11 @@ class KaadasBatterySlotSensor(KaadasCoordinatorSensor, SensorEntity):
         self._attr_unique_id = f"{entry.entry_id}_battery_{index + 1}"
 
     @property
+    def suggested_object_id(self) -> str:
+        """Reuse the legacy REST entity IDs when they are free."""
+        return f"kaadas_battery{self._index + 1}"
+
+    @property
     def native_value(self) -> int | float | None:
         levels = self.coordinator.data.get("battery_levels", ())
         return levels[self._index] if self._index < len(levels) else None

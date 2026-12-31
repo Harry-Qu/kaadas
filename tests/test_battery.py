@@ -53,6 +53,8 @@ class TestBatterySensors(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((original.unique_id, original.native_value), ("front_battery", 48))
         first, second = self.slots()
         self.assertEqual([first.unique_id, second.unique_id], ["front_battery_1", "front_battery_2"])
+        self.assertEqual(first.suggested_object_id, "kaadas_battery1")
+        self.assertEqual(second.suggested_object_id, "kaadas_battery2")
         self.assertEqual([first.native_value, second.native_value], [0, 83])
         self.assertTrue(first.available)
         self.assertEqual(first.device_class, "battery")
